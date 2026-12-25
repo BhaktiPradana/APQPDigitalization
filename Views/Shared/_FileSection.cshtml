@@ -1,0 +1,154 @@
+@model APQPDashboard.Models.ViewModels.SectionViewModel
+@{
+    var parentAccordionId = Model.IsParentSection ? $"#collapse-{Model.SectionId}" : "#phaseAccordion";
+    var collapseTarget = $"collapse-{Model.SectionId}";
+    var headerId = $"heading-{Model.SectionId}";
+}
+<div class="accordion-item custom-form-card mb-2">
+    <h2 class="accordion-header" id="@headerId" style="position: relative; display: flex; align-items: center;">
+        <button class="accordion-button collapsed"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#@collapseTarget"
+                aria-expanded="false"
+                aria-controls="@collapseTarget"
+                style="flex-grow: 1;">
+            <div class="text-start flex-grow-1">
+                <strong>@Model.Letter @Model.SectionName</strong>
+            </div>
+        </button>
+        <div class="d-flex align-items-center fs-6" style="position: absolute; right: 3.75rem; z-index: 10;">
+            <span id="status-badge-@Model.SectionId" class="badge @Model.StatusClass me-2" data-approval-status="@Model.ApprovalStatus">
+                @Model.DisplayStatus
+            </span>
+            @if (!Model.IsDefault && Model.IsEditable)
+            {
+                <div class="btn-group" role="group">
+                    <a href="javascript:void(0);"
+                       class="btn btn-sm btn-outline-primary py-0 px-2 btn-edit-section"
+                       data-section-id="@Model.SectionId"
+                       data-current-name="@Model.SectionName"
+                       title="Edit Section Name" onclick="event.stopPropagation();">
+                        <i class="bi bi-pencil-fill"></i>
+                    </a>
+                    <a href="javascript:void(0);"
+                       class="btn btn-sm btn-outline-danger py-0 px-2 btn-delete-section"
+                       data-section-id="@Model.SectionId"
+                       data-section-name="@Model.SectionName"
+                       title="Delete Section" onclick="event.stopPropagation();">
+                        <i class="bi bi-trash-fill"></i>
+                    </a>
+                </div>
+            }
+        </div>
+    </h2>
+    <div id="@collapseTarget"
+         class="accordion-collapse collapse"
+         data-bs-parent="@(parentAccordionId)"
+         data-section-id="@Model.SectionId">
+        <div class="accordion-body">
+            @if (Model.ApprovalStatus.ToLower() == "rejected")
+            {
+                <div class="alert alert-danger" role="alert">
+                    <strong><i class="bi bi-exclamation-triangle-fill"></i> Rejected!</strong>
+                    Reason: @Model.RejectionComments
+                </div>
+            }
+            <div class="row mb-3">
+                <div class="col-md-5">
+                    <label class="form-label fw-bold">Task Status</label>
+                    <select class="form-select form-select-sm section-task-status" @(Model.IsEditable ? "" : "disabled")>
+                        <option value="Open" selected="@(Model.TaskStatus == "Open")">Open</option>
+                        <option value="Closed" selected="@(Model.TaskStatus == "Closed")">Closed</option>
+                        <option value="N/A" selected="@(Model.TaskStatus == "N/A")">N/A</option>
+                    </select>
+                </div>
+                <div class="col-md-7 section-due-date-container" style="@(Model.TaskStatus == "Open" ? "" : "display:none;")">
+                    <label class="form-label fw-bold">Due Date</label>
+                    <input type="date" class="form-control form-control-sm section-due-date" value="@Model.DueDate" @(Model.IsEditable ? "" : "disabled") />
+                    <small class="text-muted fst-italic">Format: MM-DD-YYYY</small>
+                </div>
+            </div>
+            <hr />
+            <div class="mb-3" id="file-list-@Model.SectionId">
+                <label class="form-label fw-bold">Uploaded Files:</label>
+                @if (Model.UploadedFiles.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50%;">File Name</th>
+                                    <th style="width: 30%;">Remarks</th>
+                                    <th style="width: 20%;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var file in Model.UploadedFiles)
+                                {
+                                    <tr data-ftp-path="@file.FtpPath">
+                                        <td>
+                                            <a href="@file.DownloadUrl" target="_blank" title="@file.FileName" class="text-truncate d-block" style="max-width: 100%;">
+                                                <i class="bi bi-file-earmark-arrow-down me-1"></i> @file.FileName
+                                            </a>
+                                        </td>
+                                        <td class="align-middle">
+                                            <span class="file-remarks-display">@(file.Remarks ?? "N/A")</span>
+                                            @if (Model.IsEditable)
+                                            {
+                                                <a href="javascript:void(0);" class="ms-1 btn-edit-file-remarks small text-primary"
+                                                   data-section-id="@Model.SectionId"
+                                                   data-ftp-path="@file.FtpPath"
+                                                   data-current-remarks="@file.Remarks"
+                                                   title="Edit Remarks">
+                                                    <i class="bi bi-pencil-fill"></i>
+                                                </a>
+                                            }
+                                        </td>
+                                        <td class="align-middle">
+                                            @if (Model.IsEditable)
+                                            {
+                                                <button class="btn btn-sm btn-outline-danger btn-delete-file py-0 px-1"
+                                                        data-section-id="@Model.SectionId"
+                                                        data-ftp-path="@file.FtpPath"
+                                                        data-file-name="@file.FileName"
+                                                        title="Delete File">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted small fst-italic">No files uploaded yet.</p>
+                }
+            </div>
+            <div class="mb-3">
+                <label for="remarks-@Model.SectionId" class="form-label">Section Remarks</label>
+                <textarea class="form-control section-remarks-autosave" id="remarks-@Model.SectionId" data-section-id="@Model.SectionId" rows="2" @(Model.IsEditable ? "" : "disabled")>@Model.Remarks</textarea>
+            </div>
+            <div class="file-drop-zone border rounded p-2" @(Model.IsEditable ? "" : "style='pointer-events: none; opacity: 0.6;'")>
+                <p class="text-center text-muted small mb-1">
+                    <i class="bi bi-upload fs-4"></i><br />
+                    Drag and drop files here or
+                </p>
+                <div class="input-group">
+                    <input type="file" class="form-control" id="file-@Model.SectionId" multiple @(Model.IsEditable ? "" : "disabled")>
+                    <button class="btn btn-outline-primary btn-upload" type="button"
+                            data-project-id="@Model.ProjectId"
+                            data-phase-name="@Model.PhaseName"
+                            data-section-name="@Model.SectionName"
+                            data-input-id="file-@Model.SectionId"
+                            data-remarks-id="">
+                        Upload
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

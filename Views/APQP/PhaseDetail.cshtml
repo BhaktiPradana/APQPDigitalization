@@ -1,0 +1,999 @@
+@model APQPDashboard.Models.ViewModels.PhaseDetailViewModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    ViewData["Title"] = $"Detail {ViewData["FullPhaseName"]}";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string GetPhaseFullNameInternal(int phaseNum)
+    {
+        return phaseNum switch
+        {
+            1 => "Plan and Define",
+            2 => "Process Design & Dev",
+            3 => "Process Validation",
+            _ => null
+        };
+    }
+    int currentPhaseNumber = 0;
+    string phaseNameOnly = Model.PhaseName.Replace("(Plan and Define)", "").Replace("(Process Design & Dev)", "").Replace("(Process Validation)", "").Trim();
+    if (phaseNameOnly.StartsWith("Phase ") && int.TryParse(phaseNameOnly.Substring("Phase ".Length).Trim(), out int num))
+    {
+        currentPhaseNumber = num;
+    }
+    string prevPhaseUrl = null;
+    string nextPhaseUrl = null;
+    int maxPhase = 3;
+    if (currentPhaseNumber > 1)
+    {
+        string prevFullName = GetPhaseFullNameInternal(currentPhaseNumber - 1);
+        string prevPhaseName = $"Phase {currentPhaseNumber - 1} ({prevFullName})";
+        prevPhaseUrl = Url.Action("PhaseDetail", "APQP", new {
+            id = Model.Project.ProjectId,
+            phaseName = prevPhaseName
+        });
+    }
+    if (currentPhaseNumber > 0 && currentPhaseNumber < maxPhase)
+    {
+        string nextFullName = GetPhaseFullNameInternal(currentPhaseNumber + 1);
+        string nextPhaseName = $"Phase {currentPhaseNumber + 1} ({nextFullName})";
+        nextPhaseUrl = Url.Action("PhaseDetail", "APQP", new {
+            id = Model.Project.ProjectId,
+            phaseName = nextPhaseName
+        });
+    }
+}
+<div class="card floating-project-header mb-3 apqp-header">
+    <div class="card-body p-3">
+        <div class="text-center">
+            <h3 class="h5 mb-1 fw-normal">@Model.Project.Customer?.CustomerName - @Model.Project.Description</h3>
+            <h4 class="h6 mb-1 text-muted">@Model.Project.OSIE_PN - @Model.Project.Customer_PN</h4>
+            <h5 class="h6 mb-0 text-muted" style="font-weight: normal;">OSIE Automotive Division</h5>
+        </div>
+        <hr class="my-3">
+        <div class="text-start">
+            <h2 class="h3 mb-0 fw-bold">@ViewData["FullPhaseName"]</h2>
+        </div>
+    </div>
+</div>
+<div class="card-body">
+    <input type="hidden" id="isPageEditable" value="@Model.IsEditable.ToString().ToLower()">
+    @if (!Model.IsEditable)
+    {
+        <div class="alert alert-warning" role="alert">
+            @if (Model.IsManager)
+            {
+                <text><strong>Read-Only Mode:</strong> Managers can only view details and provide approval at the bottom</text>
+            }
+            else
+            {
+                <text><strong>Read-Only Mode:</strong> You must complete all tasks (status "Closed" or "N/A") in the previous phase before you can edit this one.</text>
+            }
+        </div>
+    }
+    <div class="accordion" id="phaseAccordion">
+        @foreach (var section in Model.DisplaySections)
+        {
+            if (section.SectionName == "Voice of Customer")
+            {
+                <partial name="_Phase1_VoC" model="Model" />
+            }
+            else if (section.SectionName == "Assumptions")
+            {
+                <partial name="_Phase1_Assumptions" model="Model" />
+            }
+            else if (section.IsParentSection)
+            {
+                <partial name="_ParentSectionHeader" model="section" />
+            }
+            else if (section.SectionName == "Build Details")
+            {
+                <partial name="_Phase3_BuildDetails" model="Model" />
+            }
+            else if (section.SectionName == "Conclusion")
+            {
+                <partial name="_ConclusionSection" model="Model" />
+            }
+            else if (section.SectionName == "Sub-Sections (Manpower, Machine, etc)")
+            {
+                <partial name="_Phase1_SubSections" model="Model" />
+            }
+            else
+            {
+                <partial name="_FileSection" model="section" />
+            }
+        }
+        <div class="accordion-item bg-light" id="addCustomSectionRow">
+            <div class="accordion-body p-2">
+                <div class="input-group">
+                    <input type="text" class="form-control form-control-sm" id="newCustomSectionName" placeholder="Type a new sub-phase/section name...">
+                    <button class="btn btn-sm btn-gradient-success" type="button" id="btnAddCustomSection"
+                            data-project-id="@Model.Project.ProjectId"
+                            data-phase-name="@Model.PhaseName">
+                        + Add Sub-Phase
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="card-footer bg-light p-3">
+    @if (Model.CurrentPhaseApprovals.Any())
+    {
+        <h4 class="mt-2 mb-3 text-start">APQP Team Matrix</h4>
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover text-center">
+                <tbody style="font-size: 0.9rem;">
+                     @foreach (var approval in Model.CurrentPhaseApprovals.OrderBy(a => a.ApproverUser?.Department?.DepartmentName ?? "N/A"))
+                     {
+                          <tr>
+                              <td class="align-middle">@(approval.ApproverUser?.Department?.DepartmentName ?? "N/A")</td>
+                              <td class="align-middle">@(approval.ApproverUser?.Fullname ?? "User Not Found")</td>
+                              <td style="height: 70px; padding: 5px; min-width: 150px;">
+                                   <img src="@Url.Content("~" + approval.SignaturePath)"
+                                       alt="Signature"
+                                       style="width: 150px; height: 60px; object-fit: contain; border: 1px solid #ddd;"
+                                       onerror="this.style.display='none'; this.parentElement.innerHTML = '<span class=&quot;small text-muted fst-italic&quot;>Signature not found</span>';" />
+                              </td>
+                             <td class="align-middle">@approval.ApprovalDate?.ToString("dd MMM yyyy")</td>
+                         </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        @{
+            bool isPhaseReleased = false;
+            string currentPhaseStatus = "On Progress";
+            if (Model.PhaseName.Contains("Phase 1"))
+            {
+                isPhaseReleased = Model.Project.IsPhase1ReleasedToAll;
+                currentPhaseStatus = Model.Project.Phase1_Status;
+            }
+            else if (Model.PhaseName.Contains("Phase 2"))
+            {
+                isPhaseReleased = Model.Project.IsPhase2ReleasedToAll;
+                currentPhaseStatus = Model.Project.Phase2_Status;
+            }
+            else if (Model.PhaseName.Contains("Phase 3"))
+            {
+                isPhaseReleased = Model.Project.IsPhase3ReleasedToAll;
+                currentPhaseStatus = Model.Project.Phase3_Status;
+            }
+        }
+        @if (User.IsInRole("Staff") && Model.IsEditable)
+        {
+            if (currentPhaseStatus == "On Progress" && !isPhaseReleased)
+            {
+                <button id="btnSubmitPhase" class="btn btn-gradient-primary btn-lg">
+                    <i class="bi bi-send"></i> Submit Phase to Program Mgr
+                </button>
+            }
+            if (currentPhaseStatus == "Approved" && !isPhaseReleased)
+            {
+                <button id="btnReleaseToAll" class="btn btn-gradient-success btn-lg ms-auto">
+                    <i class="bi bi-broadcast"></i> Release to All Depts (Sign Off)
+                </button>
+            }
+        }
+        @if (User.IsInRole("Staff") && currentPhaseStatus == "Pending Approval")
+        {
+            <div class="alert alert-warning ms-auto mb-0 py-2 px-3">
+                <i class="bi bi-clock-fill"></i> Waiting for Program Manager approval...
+            </div>
+        }
+        @if (isPhaseReleased)
+        {
+            <div class="alert alert-success ms-auto mb-0 py-2 px-3">
+                <i class="bi bi-check-circle-fill"></i> Phase Released for Sign-Off
+            </div>
+        }
+    </div>
+</div>
+<div class="mt-3">
+    <div class="d-flex justify-content-between align-items-center">
+        @if (!string.IsNullOrEmpty(prevPhaseUrl))
+        {
+            <a href="@prevPhaseUrl" class="btn btn-outline-secondary btn-lg d-flex align-items-center" title="Previous Phase">
+                <img src="@Url.Content("~/images/prevphase.png")" alt="Previous" style="width: 24px; height: 24px; margin-right: 5px;">
+                Prev Phase
+            </a>
+        }
+        else
+        {
+            <div style="width: 100px;"></div>
+        }
+        <h5 class="text-muted fw-normal mb-0">Phase Navigation</h5>
+        @if (!string.IsNullOrEmpty(nextPhaseUrl))
+        {
+            <a href="@nextPhaseUrl" class="btn btn-outline-primary btn-lg d-flex align-items-center" title="Next Phase">
+                Next Phase
+                <img src="@Url.Content("~/images/nextphase.png")" alt="Next" style="width: 24px; height: 24px; margin-left: 5px;">
+            </a>
+        }
+        else
+        {
+            <div style="width: 100px;"></div>
+        }
+    </div>
+</div><div class="modal fade" id="approvalModal" tabindex="-1" role="dialog" aria-labelledby="approvalModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-primary-gradient text-white">
+                <h5 class="modal-title" id="approvalModalLabel">Select Approvers</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Loading manager list...</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmSubmit">Confirm Submit</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="submissionSectionModal" tabindex="-1" aria-labelledby="submissionSectionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary-gradient text-white">
+                <h5 class="modal-title" id="submissionSectionModalLabel">Select Sections to Submit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="submissionSectionModalBody">
+                <p>Loading submittable sections...</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnContinueToManagers">Continue to Select Managers</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="releaseModal" tabindex="-1" role="dialog" aria-labelledby="releaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-success-gradient text-white">
+                <h5 class="modal-title" id="releaseModalLabel">Select Managers for Sign-Off</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="releaseModalBody">
+                <p>Loading manager list...</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="btnConfirmRelease">Confirm Release</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        window.sectionIdsToSubmit = [];
+        window.managerIdsToRelease = [];
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString.endsWith('Z') ? dateString : dateString + 'T00:00:00Z');
+            const options = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' };
+            return date.toLocaleDateString('en-GB', options);
+        }
+        function updateSectionUI(container, taskStatus) {
+            var sectionId = container.data("section-id");
+            var dueDateContainer = container.find(".section-due-date-container");
+            var badge = $("#status-badge-" + sectionId);
+            var dateInput = container.find(".section-due-date");
+            if (taskStatus === "Open") {
+                dueDateContainer.show();
+            } else {
+                dueDateContainer.hide();
+                dateInput.val('');
+            }
+            badge.removeClass("bg-primary-subtle text-primary-emphasis bg-light-subtle text-muted bg-success-subtle text-success-emphasis bg-secondary-subtle text-secondary-emphasis bg-warning-subtle text-warning-emphasis bg-danger-subtle text-danger-emphasis border-primary-subtle border-light-subtle border-success-subtle border-secondary-subtle border-warning-subtle border-danger-subtle");
+            badge.addClass("border me-2");
+            if (taskStatus === "Closed") {
+                badge.text("Closed");
+                badge.addClass("bg-success-subtle text-success-emphasis border-success-subtle");
+            }
+            else if (taskStatus === "N/A") {
+                badge.text("N/A");
+                badge.addClass("bg-secondary-subtle text-secondary-emphasis border-secondary-subtle");
+            }
+            else {
+                var realApprovalStatus = badge.data("approval-status") || "Pending";
+                badge.text(realApprovalStatus);
+                var statusClass = "bg-light-subtle text-muted border-light-subtle";
+                switch (realApprovalStatus.toLowerCase()) {
+                    case "uploaded": statusClass = "bg-primary-subtle text-primary-emphasis border-primary-subtle"; break;
+                    case "submitted": statusClass = "bg-warning-subtle text-warning-emphasis border-warning-subtle"; break;
+                    case "approved": statusClass = "bg-success-subtle text-success-emphasis border-success-subtle"; break;
+                    case "rejected": statusClass = "bg-danger-subtle text-danger-emphasis border-danger-subtle"; break;
+                    case "pending": default: statusClass = "bg-light-subtle text-muted border-light-subtle"; break;
+                }
+                badge.addClass(statusClass);
+            }
+        }
+        function saveTaskStatus(container) {
+            var sectionId = container.data("section-id");
+            var taskStatus = container.find(".section-task-status").val();
+            var dueDateInput = container.find(".section-due-date");
+            var dueDate = dueDateInput.val();
+            if (taskStatus !== "Open") {
+                dueDate = null;
+            }
+            $.post('@Url.Action("UpdateSectionTaskStatus", "APQP")', {
+                sectionId: sectionId,
+                taskStatus: taskStatus,
+                dueDate: dueDate
+            })
+            .done(function (response) {
+                if (response.success) {
+                    console.log("Status saved");
+                    updateSectionUI(container, taskStatus);
+                } else {
+                    alert("Gagal menyimpan status.");
+                }
+            })
+            .fail(function () {
+                alert("Error koneksi saat menyimpan status.");
+            });
+        }
+        function saveVoC() {
+            clearTimeout(window.saveVoCTimeout);
+            window.saveVoCTimeout = setTimeout(() => {
+                var form = $("#formVoC");
+                $.post('@Url.Action("SaveVoC", "APQP")', form.serialize())
+                    .done(function (response) {
+                        if (response.success) console.log("VoC Saved");
+                    });
+            }, 1000);
+        }
+        function saveItemRemark(element) {
+            var id = $(element).data("remark-id");
+            var remarks = $(element).val();
+            $.post('@Url.Action("SaveItemRemark", "APQP")', { remarkId: id, remarks: remarks })
+                .done(function (response) {
+                    if (response.success) console.log("Remark " + id + " saved");
+                });
+        }
+        function saveSectionRemarks(element) {
+            clearTimeout(window.saveSectionRemarkTimeout);
+            window.saveSectionRemarkTimeout = setTimeout(() => {
+                var id = $(element).data("section-id");
+                var remarks = $(element).val();
+                $.post('@Url.Action("SaveSectionRemarks", "APQP")', { sectionId: id, remarks: remarks })
+                    .done(function (response) {
+                        if (response.success) console.log("Section " + id + " remarks saved");
+                    });
+            }, 1000);
+        }
+        function saveBuildDetail() {
+            clearTimeout(window.saveBuildDetailTimeout);
+            window.saveBuildDetailTimeout = setTimeout(() => {
+                var form = $("#formBuildDetail");
+                $.post('@Url.Action("SaveBuildDetail", "APQP")', form.serialize())
+                    .done(function (response) {
+                        if (response.success) console.log("Build Detail Saved");
+                    });
+            }, 1000);
+        }
+        function initializeConclusionView(formId) {
+            var form = $(formId);
+            if (!form.length) return;
+            var display = form.siblings(".conclusion-display");
+            var text = form.find("textarea").val();
+            if (text && text.trim() !== "") {
+                display.find(".conclusion-text-display").text(text);
+                display.show();
+                form.hide();
+            } else {
+                display.hide();
+                form.show();
+            }
+        }
+        jQuery(document).ready(function ($) {
+            console.log("DEBUG: document.ready PhaseDetail.cshtml berhasil dieksekusi.");
+            var isEditable = $('#isPageEditable').val() === 'true';
+            var lastOpen = sessionStorage.getItem('lastOpenAccordion');
+                if (lastOpen) {
+                    var collapseElement = document.getElementById(lastOpen);
+                    if (collapseElement) {
+                        var bsCollapse = new bootstrap.Collapse(collapseElement, { toggle: false });
+                        bsCollapse.show();
+                    }
+                }
+            if (!isEditable) {
+                $('.accordion-body').find('input, textarea, select, button').prop('disabled', true);
+                $('.accordion-body .input-group').hide();
+                $('#addCustomSectionRow').hide();
+                $('.btn-edit-conclusion').hide();
+                $('#btnSubmitPhase').prop('disabled', true).text('Mode Read-Only');
+                $('.btn-delete-file').prop('disabled', true).hide();
+            } else {
+                $("#formVoC input").on('change', saveVoC);
+                $(document).on('blur', '#itemRemarkList textarea[data-remark-id]', function() { saveItemRemark(this); });
+                $(document).on('blur', '.section-remarks-autosave', function() { saveSectionRemarks(this); });
+                $("#formBuildDetail input").on('change', saveBuildDetail);
+            }
+            $(document).on("change", ".section-task-status", function () {
+                var select = $(this);
+                var container = select.closest("[data-section-id]");
+                var taskStatus = select.val();
+                updateSectionUI(container, taskStatus);
+                saveTaskStatus(container);
+            });
+            $(document).on("change", ".section-due-date", function () {
+                var container = $(this).closest("[data-section-id]");
+                saveTaskStatus(container);
+            });
+            initializeConclusionView("#formConclusion_P1");
+            initializeConclusionView("#formConclusion_P2");
+            initializeConclusionView("#formConclusion_P3");
+            $(document).on("click", ".btn-edit-conclusion", function () {
+                var formToShow = $($(this).data("target-form"));
+                var displayToHide = $(this).closest(".conclusion-display");
+                displayToHide.hide();
+                formToShow.show();
+            });
+            $(document).on("click", ".btn-cancel-edit-conclusion", function () {
+                var formToHide = $(this).closest(".conclusion-edit-form");
+                var displayToShow = $($(this).data("target-display"));
+                var originalText = displayToShow.find(".conclusion-text-display").text();
+                formToHide.find("textarea").val(originalText);
+                formToHide.hide();
+                displayToShow.show();
+            });
+            $(document).on("click", ".btn-save-conclusion", function () {
+                var btn = $(this);
+                var form = btn.closest(".conclusion-edit-form");
+                var display = form.siblings(".conclusion-display");
+                var conclusionId = form.data("conclusion-id");
+                var conclusionText = form.find("textarea").val();
+                var saveUrl = btn.data("url");
+                btn.prop("disabled", true).text("Saving...");
+                $.post(saveUrl, { conclusionId: conclusionId, conclusionText: conclusionText })
+                    .done(function (response) {
+                        if (response.success) {
+                            display.find(".conclusion-text-display").text(conclusionText);
+                            form.hide();
+                            display.show();
+                        } else {
+                            alert("Failed to save conclusion. Please try again.");
+                        }
+                    })
+                    .fail(function () { alert("A connection error occurred while saving."); })
+                    .always(function () { btn.prop("disabled", false).text("Save"); });
+            });
+            $(document).on("click", ".btn-edit-section", function (e) {
+                console.log("DEBUG: Tombol .btn-edit-section diklik!");
+                e.preventDefault(); e.stopPropagation();
+                var btn = $(this);
+                var sectionId = btn.data("section-id");
+                var currentName = btn.data("current-name");
+                var newName = prompt("Enter new section name:", currentName);
+                if (newName && newName !== currentName) {
+                    btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+                    $.post('@Url.Action("EditCustomSection", "APQP")', { sectionId: sectionId, newSectionName: newName })
+                        .done(function (response) {
+                            if (response.success) {
+                                alert("Section name updated. Page will reload.");
+                                window.location.reload();
+                            } else {
+                                alert("Error: " + response.message);
+                                btn.prop("disabled", false).html('<i class="bi bi-pencil-fill"></i>');
+                            }
+                        })
+                        .fail(function () {
+                            alert("Connection error.");
+                            btn.prop("disabled", false).html('<i class="bi bi-pencil-fill"></i>');
+                        });
+                }
+            });
+            $(document).on("click", ".btn-delete-section", function (e) {
+                console.log("DEBUG: Tombol .btn-delete-section diklik!");
+                e.preventDefault(); e.stopPropagation();
+                var btn = $(this);
+                var sectionId = btn.data("section-id");
+                var sectionName = btn.data("section-name");
+                if (!confirm(`Are you sure you want to delete this entire section: '${sectionName}'?\n\nWARNING: ALL uploaded files will be deleted.`)) return;
+                btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+                $.post('@Url.Action("DeleteCustomSection", "APQP")', { sectionId: sectionId })
+                    .done(function (response) {
+                        if (response.success) {
+                            alert(response.message);
+                            window.location.reload();
+                        } else {
+                            alert("Error: " + response.message);
+                            btn.prop("disabled", false).html('<i class="bi bi-trash-fill"></i>');
+                        }
+                    })
+                    .fail(function () {
+                        alert("Connection error.");
+                        btn.prop("disabled", false).html('<i class="bi bi-trash-fill"></i>');
+                    });
+            });
+            $(document).on("click", "#btnAddCustomSection", function () {
+                var btn = $(this);
+                var sectionName = btn.closest('.input-group').find('#newCustomSectionName').val();
+                if (!sectionName) { alert("Name cannot be empty."); return; }
+                btn.prop("disabled", true).text("Saving...");
+                $.post('@Url.Action("AddCustomSection", "APQP")', {
+                    projectId: btn.data("project-id"),
+                    phaseName: btn.data("phase-name"),
+                    sectionName: sectionName
+                })
+                .done(function (response) {
+                    if (response.success) {
+                        alert("Section added. Page will reload.");
+                        window.location.reload();
+                    } else {
+                        alert("Error: " + response.message);
+                        btn.prop("disabled", false).text("+ Add Sub-Phase");
+                    }
+                })
+                .fail(function () {
+                    alert("Connection error.");
+                    btn.prop("disabled", false).text("+ Add Sub-Phase");
+                });
+            });
+            function uploadFiles(files, button) {
+                var remarksId = button.data("remarks-id");
+                var remarks = (remarksId && remarksId.length > 0) ? $("#" + remarksId).val() : "";
+                var formData = new FormData();
+                if (files.length === 0) { alert("No files to upload."); return; }
+                for (var i = 0; i < files.length; i++) { formData.append("files", files[i]); }
+                formData.append("projectId", button.data("project-id"));
+                formData.append("phaseName", button.data("phase-name"));
+                formData.append("sectionName", button.data("section-name"));
+                formData.append("remarks", remarks);
+                button.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span> Uploading...');
+                button.closest('.file-drop-zone').find('input[type="file"]').prop('disabled', true);
+                $.ajax({
+                    url: '@Url.Action("UploadSectionFile", "APQP")',
+                    type: 'POST',
+                    data: formData,
+                    processData: false, contentType: false,
+                    success: function (response) {
+                        if (response.success) {
+                            alert(response.message);
+                            window.location.reload();
+                        } else {
+                            alert("Error: " + response.message);
+                            button.prop("disabled", false).text("Upload");
+                            button.closest('.file-drop-zone').find('input[type="file"]').prop('disabled', false);
+                        }
+                    },
+                    error: function () {
+                        alert("Upload error.");
+                        button.prop("disabled", false).text("Upload");
+                        button.closest('.file-drop-zone').find('input[type="file"]').prop('disabled', false);
+                    }
+                });
+            }
+            $(document).on("click", ".btn-upload", function () {
+                if (!isEditable) return;
+                var button = $(this);
+                var fileInputId = button.data("input-id");
+                var fileInput = document.getElementById(fileInputId);
+                if (fileInput.files.length === 0) { alert("Please select a file."); return; }
+                uploadFiles(fileInput.files, button);
+            });
+            $(document).on("click", ".btn-delete-file", function () {
+                var button = $(this);
+                var fileName = button.data("file-name");
+                if (!confirm(`Delete file: ${fileName}?`)) return;
+                button.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+                $.post('@Url.Action("DeleteSectionFile", "APQP")', {
+                    sectionId: button.data("section-id"),
+                    ftpPath: button.data("ftp-path")
+                })
+                .done(function (response) {
+                    if (response.success) {
+                        alert(response.message);
+                        window.location.reload();
+                    } else {
+                        alert("Error: " + response.message);
+                        button.prop("disabled", false).html('<i class="bi bi-trash"></i>');
+                    }
+                })
+                .fail(function () {
+                    alert("Delete error.");
+                    button.prop("disabled", false).html('<i class="bi bi-trash"></i>');
+                });
+            });
+            if (isEditable) {
+                $(document).on('dragover dragenter', '.file-drop-zone', function (e) {
+                    e.preventDefault(); e.stopPropagation(); $(this).addClass('drag-over');
+                });
+                $(document).on('dragleave', '.file-drop-zone', function (e) {
+                    e.preventDefault(); e.stopPropagation(); $(this).removeClass('drag-over');
+                });
+                $(document).on('drop', '.file-drop-zone', function (e) {
+                    e.preventDefault(); e.stopPropagation(); $(this).removeClass('drag-over');
+                    var files = e.originalEvent.dataTransfer.files;
+                    var button = $(this).find('.btn-upload');
+                    if (files.length > 0 && button.length > 0) {
+                        var fileInput = $(this).find('input[type="file"]')[0];
+                        if (fileInput) fileInput.files = files;
+                        uploadFiles(files, button);
+                    }
+                });
+            }
+            $('.accordion-collapse[data-bs-parent="#phaseAccordion"]').on('shown.bs.collapse', function () {
+            sessionStorage.setItem('lastOpenAccordion', $(this).attr('id'));
+            });
+            $('.accordion-collapse[data-bs-parent="#phaseAccordion"]').on('hidden.bs.collapse', function () {
+                var lastOpen = sessionStorage.getItem('lastOpenAccordion');
+                if (lastOpen === $(this).attr('id')) {
+                    sessionStorage.removeItem('lastOpenAccordion');
+                }
+            });
+            $("#btnAddSubBuild").on("click", function () {
+                var vocId = $(this).data("voc-id");
+                var name = $("#newBuildName").val();
+                var date = $("#newBuildDate").val();
+                var qty = $("#newBuildQty").val();
+                if (!name || !date) { alert("Name & Date required."); return; }
+                $.post('@Url.Action("AddBuildSchedule", "APQP")', { vocId: vocId, buildName: name, buildDate: date, qtyBuild: qty })
+                    .done(function (res) {
+                        if (res.success) {
+                            $("#buildScheduleTable tbody").append(`<tr data-id="${res.id}" data-qty-value="${res.qty}"><td data-prop="name">${res.name}</td><td data-prop="date" data-date-value="${res.date}">${formatDate(res.date)}</td><td data-prop="qty">${res.qty||''}</td><td><button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-build" data-id="${res.id}">Edit</button><button class="btn btn-sm btn-danger py-0 px-1 btn-delete-build" data-id="${res.id}">X</button></td></tr>`);
+                            $("#newBuildName").val(""); $("#newBuildDate").val(""); $("#newBuildQty").val("");
+                        }
+                    });
+            });
+            $(document).on("click", ".btn-edit-build", function () {
+                var btn = $(this); var id = btn.data("id"); var row = btn.closest("tr");
+                var currentName = row.find("[data-prop='name']").text();
+                var currentDate = row.find("[data-prop='date']").data("date-value");
+                var currentQty = row.data("qty-value");
+                var newName = prompt("Edit Name:", currentName); if(newName===null) return;
+                var newDate = prompt("Edit Date (MM-DD-YYYY):", currentDate); if(newDate===null) return;
+                var newQty = prompt("Edit Qty:", currentQty); if(newQty===null) return;
+                $.post('@Url.Action("EditBuildSchedule", "APQP")', { id: id, buildName: newName, buildDate: newDate, qtyBuild: newQty })
+                    .done(function(res){ if(res.success) { row.find("[data-prop='name']").text(newName); row.find("[data-prop='date']").text(formatDate(newDate)).data("date-value", newDate); row.find("[data-prop='qty']").text(newQty||''); row.data("qty-value", newQty||''); }});
+            });
+            $(document).on("click", ".btn-delete-build", function () {
+                if(!confirm("Delete item?")) return;
+                var btn = $(this);
+                $.post('@Url.Action("DeleteBuildSchedule", "APQP")', { id: btn.data("id") })
+                    .done(function(res){ if(res.success) btn.closest("tr").remove(); });
+            });
+            $("#btnAddSubShipment").on("click", function () {
+                var vocId = $(this).data("voc-id");
+                var date = $("#newShipmentScheduleDate").val();
+                var qty = $("#newShipmentScheduleQty").val();
+                var rem = $("#newShipmentScheduleRemarks").val();
+                if(!date) { alert("Date required"); return; }
+                $.post('@Url.Action("AddShipmentSchedule", "APQP")', { vocId: vocId, shipmentDate: date, qtyShipment: qty, remarks: rem })
+                 .done(function(res){ if(res.success) {
+                    $("#shipmentScheduleTable tbody").append(`<tr data-id="${res.id}" data-date-value="${res.date}" data-qty-value="${res.qty}" data-remarks-value="${res.remarks}"><td data-prop="date">${formatDate(res.date)}</td><td data-prop="qty">${res.qty||''}</td><td data-prop="remarks">${res.remarks||''}</td><td><button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-shipment" data-id="${res.id}">Edit</button><button class="btn btn-sm btn-danger py-0 px-1 btn-delete-shipment" data-id="${res.id}">X</button></td></tr>`);
+                    $("#newShipmentScheduleDate").val(""); $("#newShipmentScheduleQty").val(""); $("#newShipmentScheduleRemarks").val("");
+                 }});
+            });
+            $(document).on("click", ".btn-edit-shipment", function () {
+                var btn = $(this); var id = btn.data("id"); var row = btn.closest("tr");
+                var curDate = row.data("date-value"); var curQty = row.data("qty-value"); var curRem = row.data("remarks-value");
+                var newDate = prompt("Edit Date (MM-DD-YYYY):", curDate); if(newDate===null) return;
+                var newQty = prompt("Edit Qty:", curQty); if(newQty===null) return;
+                var newRem = prompt("Edit Remarks:", curRem); if(newRem===null) return;
+                $.post('@Url.Action("EditShipmentSchedule", "APQP")', { id: id, shipmentDate: newDate, qtyShipment: newQty, remarks: newRem })
+                 .done(function(res){ if(res.success) {
+                    row.find("[data-prop='date']").text(formatDate(newDate)); row.data("date-value", newDate);
+                    row.find("[data-prop='qty']").text(newQty||''); row.data("qty-value", newQty);
+                    row.find("[data-prop='remarks']").text(newRem||''); row.data("remarks-value", newRem);
+                 }});
+            });
+            $(document).on("click", ".btn-delete-shipment", function () {
+                if(!confirm("Delete?")) return; var btn=$(this);
+                $.post('@Url.Action("DeleteShipmentSchedule", "APQP")', { id: btn.data("id") }).done(function(res){ if(res.success) btn.closest("tr").remove(); });
+            });
+            $("#btnAddAssumption").on("click", function(){
+                var pid = $(this).data("project-id"); var txt = $("#newAssumptionText").val();
+                if(!txt) return;
+                $.post('@Url.Action("AddAssumption", "APQP")', { projectId: pid, assumptionText: txt }).done(function(res){
+                    if(res.success) { $("#assumptionList").append(`<li class="list-group-item d-flex justify-content-between align-items-center" data-id="${res.id}"><span class="assumption-text">${res.text}</span><div><button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-assumption" data-id="${res.id}">Edit</button><button class="btn btn-sm btn-danger py-0 px-1 btn-delete-assumption" data-id="${res.id}">X</button></div></li>`); $("#newAssumptionText").val(""); }
+                });
+            });
+            $(document).on("click", ".btn-edit-assumption", function(){
+                var btn=$(this); var li=btn.closest("li"); var txt=li.find(".assumption-text").text();
+                var newTxt=prompt("Edit:", txt);
+                if(newTxt && newTxt!==txt) $.post('@Url.Action("SaveAssumption", "APQP")', {id: btn.data("id"), assumptionText: newTxt}).done(function(res){if(res.success) li.find(".assumption-text").text(newTxt);});
+            });
+            $(document).on("click", ".btn-delete-assumption", function(){
+                if(!confirm("Delete?")) return; var btn=$(this);
+                $.post('@Url.Action("DeleteAssumption", "APQP")', {id: btn.data("id")}).done(function(res){if(res.success) btn.closest("li").remove();});
+            });
+            $("#btnAddItemRemark").on("click", function(){
+                var pid=$(this).data("project-id"); var name=$("#newItemName").val();
+                if(!name) return;
+                $.post('@Url.Action("AddItemRemark", "APQP")', {projectId: pid, itemName: name}).done(function(res){
+                    if(res.success) { $("#itemRemarkList").append(`<div class="mb-3" data-id="${res.id}"><label class="form-label"><strong>${res.name}</strong><button class="btn btn-sm btn-danger py-0 px-1 ms-2 btn-delete-item" data-id="${res.id}">X</button></label><textarea class="form-control" rows="2" data-remark-id="${res.id}"></textarea></div>`); $("#newItemName").val(""); }
+                });
+            });
+            $(document).on("click", ".btn-delete-item", function(){
+                if(!confirm("Delete?")) return; var btn=$(this);
+                $.post('@Url.Action("DeleteItemRemark", "APQP")', {id: btn.data("id")}).done(function(res){if(res.success) btn.closest(".mb-3").remove();});
+            });
+            $("#btnAddBuildStage").on("click", function(){
+                var did=$(this).data("detail-id"); var d=$("#newBuildStageDate").val();
+                if(!d) {alert("Date required"); return;}
+                $.post('@Url.Action("AddBuildStage", "APQP")', {buildDetailId: did, buildDate: d}).done(function(res){
+                    if(res.success) { $("#buildStageTable tbody").append(`<tr data-id="${res.id}"><td data-prop="date" data-date-value="${res.date}">${formatDate(res.date)}</td><td><button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-build-p3" data-id="${res.id}">Edit</button><button class="btn btn-sm btn-danger py-0 px-1 btn-delete-build-p3" data-id="${res.id}">X</button></td></tr>`); $("#newBuildStageDate").val(""); }
+                });
+            });
+            $(document).on("click", ".btn-edit-build-p3", function(){
+                var btn=$(this); var row=btn.closest("tr"); var cur=row.find("[data-prop='date']").data("date-value");
+                var n=prompt("Date (MM-DD-YYYY):", cur);
+                if(n && n!==cur) $.post('@Url.Action("EditBuildStage", "APQP")', {id: btn.data("id"), buildDate: n}).done(function(res){if(res.success){row.find("[data-prop='date']").text(formatDate(n)).data("date-value", n);}});
+            });
+            $(document).on("click", ".btn-delete-build-p3", function(){
+                if(!confirm("Delete?")) return; var btn=$(this);
+                $.post('@Url.Action("DeleteBuildStage", "APQP")', {id: btn.data("id")}).done(function(res){if(res.success) btn.closest("tr").remove();});
+            });
+            $("#btnAddShipmentDate").on("click", function(){
+                var did=$(this).data("detail-id"); var d=$("#newShipmentDate").val();
+                if(!d) {alert("Date required"); return;}
+                $.post('@Url.Action("AddShipmentDate", "APQP")', {buildDetailId: did, shipmentDate: d}).done(function(res){
+                    if(res.success) { $("#shipmentDateTable tbody").append(`<tr data-id="${res.id}"><td data-prop="date" data-date-value="${res.date}">${formatDate(res.date)}</td><td><button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-shipment-p3" data-id="${res.id}">Edit</button><button class="btn btn-sm btn-danger py-0 px-1 btn-delete-shipment-p3" data-id="${res.id}">X</button></td></tr>`); $("#newShipmentDate").val(""); }
+                });
+            });
+            $(document).on("click", ".btn-edit-shipment-p3", function(){
+                var btn=$(this); var row=btn.closest("tr"); var cur=row.find("[data-prop='date']").data("date-value");
+                var n=prompt("Date (MM-DD-YYYY):", cur);
+                if(n && n!==cur) $.post('@Url.Action("EditShipmentDate", "APQP")', {id: btn.data("id"), shipmentDate: n}).done(function(res){if(res.success){row.find("[data-prop='date']").text(formatDate(n)).data("date-value", n);}});
+            });
+            $(document).on("click", ".btn-delete-shipment-p3", function(){
+                if(!confirm("Delete?")) return; var btn=$(this);
+                $.post('@Url.Action("DeleteShipmentDate", "APQP")', {id: btn.data("id")}).done(function(res){if(res.success) btn.closest("tr").remove();});
+            });
+            $("#btnSubmitPhase").on("click", function () {
+            let canSubmit = true;
+            let pendingSections = [];
+            $(".section-task-status").each(function () {
+                var status = $(this).val();
+                if (status === "Open") {
+                    var container = $(this).closest("[data-section-id]");
+                    var dueDate = container.find(".section-due-date").val();
+                    if (!dueDate) {
+                        canSubmit = false;
+                        var txt = container.closest(".accordion-item").find(".accordion-header button strong").text() || "Section";
+                        pendingSections.push(txt.trim());
+                    }
+                }
+            });
+            if (!canSubmit) {
+                alert("Cannot submit phase. Following sections are 'Open' without Due Date:\n\n- " + pendingSections.join("\n- "));
+                return;
+            }
+            let submittableSections = [];
+            $(".accordion-collapse[data-section-id]").each(function() {
+                let collapse = $(this);
+                let sid = collapse.data("section-id");
+                if (!sid) return;
+                let accordionItem = collapse.closest(".accordion-item");
+                let stat = accordionItem.find("h2 .badge").text().trim();
+                let name = accordionItem.find("h2 button strong").text().trim();
+                if (stat === "Uploaded" || stat === "Rejected" || stat === "Closed") {
+                    submittableSections.push({ id: sid, name: name, status: stat });
+                }
+            });
+            if (submittableSections.length === 0) {
+                alert("No sections available to submit (Must be 'Uploaded', 'Rejected', or 'Closed').");
+                return;
+            }
+            let body = '<p>Select sections to submit to <b>Program Manager</b>:</p><form id="sectionSelectionForm"><div class="list-group">';
+            submittableSections.forEach(s => {
+                let cls = s.status === 'Rejected' ? 'bg-danger' : (s.status === 'Closed' ? 'bg-success' : 'bg-primary');
+                body += `<label class="list-group-item"><input class="form-check-input me-2 section-submit-check" type="checkbox" value="${s.id}" checked> ${s.name} <span class="badge ${cls} ms-2">${s.status}</span></label>`;
+            });
+            body += '</div></form>';
+            $("#submissionSectionModalBody").html(body);
+            $("#submissionSectionModal").modal("show");
+        });
+                $(document).on("click", ".btn-edit-file-remarks", function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var btn = $(this);
+            var sectionId = btn.data("section-id");
+            var ftpPath = btn.data("ftp-path");
+            var currentRemarks = btn.data("current-remarks") || "";
+            var newRemarks = prompt("Enter new file remarks:", currentRemarks);
+            if (newRemarks !== null) {
+                btn.prop("disabled", true).html('<span class="spinner-border spinner-border-sm"></span>');
+                $.post('@Url.Action("EditFileRemarks", "APQP")', { sectionId: sectionId, ftpPath: ftpPath, remarks: newRemarks })
+                    .done(function (response) {
+                        if (response.success) {
+                            btn.siblings(".file-remarks-display").text(newRemarks || "N/A");
+                            btn.data("current-remarks", newRemarks);
+                            alert("File remarks updated successfully.");
+                        } else {
+                            alert("Error: " + response.message);
+                        }
+                        btn.prop("disabled", false).html('<i class="bi bi-pencil-fill"></i>');
+                    })
+                    .fail(function () {
+                        alert("Connection error while saving file remarks.");
+                        btn.prop("disabled", false).html('<i class="bi bi-pencil-fill"></i>');
+                    });
+            }
+        });
+            $(document).on("click", "#btnContinueToManagers", function () {
+                window.sectionIdsToSubmit = [];
+                $(".section-submit-check:checked").each(function () {
+                    window.sectionIdsToSubmit.push(parseInt($(this).val()));
+                });
+                if (window.sectionIdsToSubmit.length === 0) {
+                    alert("Select at least one section.");
+                    return;
+                }
+                $("#submissionSectionModal").modal("hide");
+                var modalBody = $("#approvalModal .modal-body");
+                modalBody.html('<div class="text-center"><div class="spinner-border text-primary" role="status"></div><p>Loading Program Managers...</p></div>');
+                $("#approvalModal").modal("show");
+                $.get('@Url.Action("GetManagersForApproval", "APQP")', function (data) {
+                    var html = '<p>Please select <strong>Program Manager(s)</strong> to review your submission:</p><form id="managerSelectionForm"><div class="list-group">';
+                    var hasProgramManager = false;
+                    for (var deptName in data) {
+                        if (deptName.toLowerCase() === "program") {
+                            var managers = data[deptName];
+                            if (managers && managers.length > 0) {
+                                hasProgramManager = true;
+                                managers.forEach(function (mgr) {
+                                    html += `
+                                        <label class="list-group-item d-flex gap-2">
+                                            <input class="form-check-input flex-shrink-0 approver-check" type="checkbox" value="${mgr.userId}" style="font-size: 1.375em;">
+                                            <span class="pt-1 form-checked-content">
+                                                <strong>${mgr.fullname}</strong>
+                                                <small class="d-block text-muted">Department: ${deptName}</small>
+                                            </span>
+                                        </label>`;
+                                });
+                            }
+                        }
+                    }
+                    if (!hasProgramManager) {
+                        html += '<div class="alert alert-warning">No Managers found in Program Department.</div>';
+                        $("#btnConfirmSubmit").prop("disabled", true);
+                    } else {
+                        $("#btnConfirmSubmit").prop("disabled", false);
+                    }
+                    html += '</div></form>';
+                    modalBody.html(html);
+                }).fail(function () {
+                    modalBody.html('<div class="alert alert-danger">Failed to load managers.</div>');
+                });
+            });
+            $(document).on("click", "#btnConfirmSubmit", function () {
+                let selectedManagerIds = [];
+                $(".approver-check:checked").each(function () {
+                    selectedManagerIds.push(parseInt($(this).val()));
+                });
+                if (selectedManagerIds.length === 0) {
+                    alert("Please select at least one Program Manager.");
+                    return;
+                }
+                if (!window.sectionIdsToSubmit || window.sectionIdsToSubmit.length === 0) {
+                    alert("Error: No sections selected.");
+                    return;
+                }
+                if (!confirm("Submit selected sections to these managers?")) return;
+                var btn = $(this);
+                btn.prop("disabled", true).text("Submitting...");
+                $.post("@Url.Action("SubmitForApproval", "APQP")", {
+                    projectId: @Model.Project.ProjectId,
+                    phaseName: '@Model.PhaseName',
+                    sectionIds: window.sectionIdsToSubmit,
+                    approverIds: selectedManagerIds
+                }, function (response) {
+                    if (response.success) {
+                        alert(response.message);
+                        $("#approvalModal").modal("hide");
+                        window.location.reload();
+                    } else {
+                        alert("Error: " + (response.message || "Unknown error"));
+                        btn.prop("disabled", false).text("Confirm Submit");
+                    }
+                }).fail(function () {
+                    alert("Connection error.");
+                    btn.prop("disabled", false).text("Confirm Submit");
+                });
+            });
+            $("#btnReleaseToAll").on("click", function() {
+                let unapprovedSections = [];
+                $(".accordion-item").each(function() {
+                    let collapse = $(this).find(".accordion-collapse");
+                    let sid = collapse.data("section-id");
+                    if (!sid) return;
+                    let taskStatEl = $(this).find(".section-task-status");
+                    let taskStat = taskStatEl.length > 0 ? taskStatEl.val() : "N/A";
+                    let approvalStatBadge = $(this).find("h2 .badge");
+                    let approvalStat = approvalStatBadge.length > 0 ? approvalStatBadge.text().trim() : "Pending";
+                    let name = $(this).find("button strong").text().trim();
+                    if (taskStat !== "N/A" && approvalStat !== "Approved") {
+                        unapprovedSections.push(name);
+                    }
+                });
+                if (unapprovedSections.length > 0) {
+                    alert("VALIDATION FAILED:\nCannot release to departments. The following sections must be 'Approved' by Program Manager first:\n\n- " + unapprovedSections.join("\n- "));
+                    return;
+                }
+                var modalBody = $("#releaseModalBody");
+                modalBody.html('<div class="text-center"><div class="spinner-border text-success" role="status"></div><p>Loading All Managers...</p></div>');
+                $("#releaseModal").modal("show");
+                $.get('@Url.Action("GetManagersForApproval", "APQP")', function (data) {
+                    var html = '<p>Please select <strong>ALL managers</strong> to notify for Sign-Off (including Program Manager):</p><form id="releaseSelectionForm"><div class="list-group" style="max-height: 400px; overflow-y: auto;">';
+                    var hasManagers = false;
+                    for (var deptName in data) {
+                        var managers = data[deptName];
+                        if (managers && managers.length > 0) {
+                            hasManagers = true;
+                            html += `<h6 class="text-muted mt-3 mb-1">${deptName}</h6>`;
+                            managers.forEach(function (mgr) {
+                                html += `
+                                    <label class="list-group-item d-flex gap-2">
+                                        <input class="form-check-input flex-shrink-0 release-manager-check" type="checkbox" value="${mgr.userId}" style="font-size: 1.375em;" checked>
+                                        <span class="pt-1 form-checked-content">
+                                            <strong>${mgr.fullname}</strong>
+                                            <small class="d-block text-muted">Department: ${deptName}</small>
+                                        </span>
+                                    </label>`;
+                            });
+                        }
+                    }
+                    if (!hasManagers) {
+                        html += '<div class="alert alert-warning">No Managers found in system.</div>';
+                        $("#btnConfirmRelease").prop("disabled", true);
+                    } else {
+                        $("#btnConfirmRelease").prop("disabled", false);
+                    }
+                    var today = new Date().toISOString().split('T')[0];
+                    html += '</div></form>';
+                    html += '<hr>';
+                    html += '<div class="mb-3">';
+                    html += '    <label for="staffSignOffDate" class="form-label fw-bold"><strong>Sign-Off Date (for All)</strong></label>';
+                    html += '    <input type="date" id="staffSignOffDate" class="form-control" value="' + today + '" required>';
+                    html += '    <small class="text-muted">This date will be applied to all managers who sign-off.</small>';
+                    html += '    <small class="text-muted fst-italic d-block">Format: MM-DD-YYYY</small>';
+                    html += '</div>';
+                    modalBody.html(html);
+                }).fail(function () {
+                    modalBody.html('<div class="alert alert-danger">Failed to load managers.</div>');
+                });
+            });
+            $(document).on("click", "#btnConfirmRelease", function () {
+                let selectedManagerIds = [];
+                $(".release-manager-check:checked").each(function () {
+                    selectedManagerIds.push(parseInt($(this).val()));
+                });
+                let signOffDate = $("#staffSignOffDate").val();
+                if (!signOffDate) {
+                    alert("Please select a Sign-Off Date.");
+                    return;
+                }
+                if (selectedManagerIds.length === 0) {
+                    alert("Please select at least one Manager for sign-off.");
+                    return;
+                }
+                if (!confirm("This will release the phase and notify " + selectedManagerIds.length + " managers for sign-off. Are you sure?")) return;
+                var btn = $(this);
+                btn.prop("disabled", true).text("Releasing...");
+                $.post("@Url.Action("SubmitToAllDepartments", "APQP")", {
+                    projectId: @Model.Project.ProjectId,
+                    phaseName: '@Model.PhaseName',
+                    managerIds: selectedManagerIds,
+                    signOffDate: signOffDate
+                }, function (response) {
+                    if (response.success) {
+                        alert(response.message);
+                        $("#releaseModal").modal("hide");
+                        window.location.reload();
+                    } else {
+                        alert("Error: " + (response.message || "Unknown error"));
+                        btn.prop("disabled", false).text("Confirm Release");
+                    }
+                }).fail(function () {
+                    alert("Connection error.");
+                    btn.prop("disabled", false).text("Confirm Release");
+                });
+            });
+        });
+    </script>
+}

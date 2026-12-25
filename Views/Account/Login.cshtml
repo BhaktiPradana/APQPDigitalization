@@ -1,0 +1,40 @@
+@model APQPDashboard.Models.ViewModels.LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-lg border-0 custom-form-card">
+            <div class="card-header bg-primary-gradient text-white text-center">
+                <h2 class="h4 mb-0">🔒 Secure Login</h2>
+            </div>
+            <div class="card-body p-4">
+                <form id="account" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+                    <div class="form-floating mb-3">
+                        <input asp-for="BadgeNumber" class="form-control" autocomplete="username" aria-required="true" placeholder="203516" />
+                        <label asp-for="BadgeNumber" class="form-label">Badge Number</label>
+                        <span asp-validation-for="BadgeNumber" class="text-danger"></span>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="password" />
+                        <label asp-for="Password" class="form-label">Password</label>
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+                    <div class="mt-4">
+                        <button id="login-submit" type="submit" class="w-100 btn btn-lg btn-gradient-primary">Log in</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center bg-light py-3">
+                <small>
+                    <a asp-action="Register">Don't have an account? Register here!</a>
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

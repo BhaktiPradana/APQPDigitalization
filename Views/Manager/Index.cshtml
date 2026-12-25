@@ -1,0 +1,374 @@
+@model APQPDashboard.ViewModels.ManagerDashboardViewModel
+@{
+    ViewData["Title"] = "Manager Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+}
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success d-flex align-items-center shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <div>@TempData["SuccessMessage"]</div>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger d-flex align-items-center shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <div>@TempData["ErrorMessage"]</div>
+    </div>
+}
+<form asp-action="ApproveSelected" method="post">
+    <div class="card shadow-lg mb-4 custom-form-card">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <h2 class="h3 mb-0 text-primary-emphasis">
+                    <i class="bi bi-clock-history me-2"></i>Pending Approvals
+                </h2>
+                <button type="submit" class="btn btn-gradient-success btn-lg">
+                    <i class="bi bi-check2-square me-1"></i> Approve Selected Items
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="accordion" id="approvalAccordion">
+        <div class="accordion-item shadow-sm mb-3 custom-form-card">
+            <h2 class="accordion-header" id="headingOne">
+                <button class="accordion-button bg-info-subtle" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                    <i class="bi bi-clipboard-check me-2"></i>
+                    <strong>Phase 1 (Plan and Define)</strong>
+                    @if (Model.Phase1Approvals.Any())
+                    {
+                        <span class="badge text-bg-info ms-2 rounded-pill">@Model.Phase1Approvals.Count() Pending</span>
+                    }
+                </button>
+            </h2>
+            <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#approvalAccordion">
+                <div class="accordion-body p-0">
+                    @if (!Model.Phase1Approvals.Any())
+                    {
+                        <p class="text-muted text-center p-3">No pending approvals for Phase 1.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-3">
+                                            <input type="checkbox" class="form-check-input select-all" data-target-class="phase1-checkbox" />
+                                        </th>
+                                        <th>Description</th>
+                                        <th>OSIE PN</th>
+                                        <th>Customer</th>
+                                        <th>Section</th>
+                                        <th>File</th>
+                                        <th>Requestor</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in Model.Phase1Approvals)
+                                    {
+                                        <tr>
+                                            <td class="ps-3">
+                                                <input type="checkbox" class="form-check-input approval-checkbox phase1-checkbox" name="approvalIds" value="@item.ApprovalId" />
+                                            </td>
+                                            <td>@item.Section?.Project?.Description</td>
+                                            <td>@item.Section?.Project?.OSIE_PN</td>
+                                            <td>@item.Section?.Project?.Customer?.CustomerName</td>
+                                            <td>@item.Section?.SectionName</td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(item.Section?.UploadedFilePath))
+                                                {
+                                                    <a asp-action="DownloadFile" asp-controller="Manager" asp-route-sectionId="@item.Section.SectionId" target="_blank" title="@System.IO.Path.GetFileName(item.Section.UploadedFilePath)">
+                                                        <i class="bi bi-file-earmark-arrow-down fs-5"></i>
+                                                    </a>
+                                                }
+                                            </td>
+                                            <td>@item.RequestorUser?.Fullname</td>
+                                            <td>@item.Timestamp.ToShortDateString()</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <form asp-action="Approve" method="post" style="display:inline;">
+                                                        <input type="hidden" name="approvalId" value="@item.ApprovalId" />
+                                                        <button type="submit" class="btn btn-success btn-sm" title="Approve this item only">Approve</button>
+                                                    </form>
+                                                    <button type="button" class="btn btn-danger btn-sm"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#rejectModal"
+                                                            data-approval-id="@item.ApprovalId">
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item shadow-sm mb-3 custom-form-card">
+            <h2 class="accordion-header" id="headingTwo">
+                <button class="accordion-button collapsed bg-primary-subtle" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                    <i class="bi bi-diagram-3 me-2"></i>
+                    <strong>Phase 2 (Process Design & Dev)</strong>
+                    @if (Model.Phase2Approvals.Any())
+                    {
+                        <span class="badge text-bg-primary ms-2 rounded-pill">@Model.Phase2Approvals.Count() Pending</span>
+                    }
+                </button>
+            </h2>
+            <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#approvalAccordion">
+                <div class="accordion-body p-0">
+                    @if (!Model.Phase2Approvals.Any())
+                    {
+                        <p class="text-muted text-center p-3">No pending approvals for Phase 2.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-3">
+                                            <input type="checkbox" class="form-check-input select-all" data-target-class="phase2-checkbox" />
+                                        </th>
+                                        <th>Project</th>
+                                        <th>OSIE PN</th>
+                                        <th>Customer</th>
+                                        <th>Section</th>
+                                        <th>File</th>
+                                        <th>Requestor</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in Model.Phase2Approvals)
+                                    {
+                                        <tr>
+                                            <td class="ps-3">
+                                                <input type="checkbox" class="form-check-input approval-checkbox phase2-checkbox" name="approvalIds" value="@item.ApprovalId" />
+                                            </td>
+                                            <td>@item.Section?.Project?.Description</td>
+                                            <td>@item.Section?.Project?.OSIE_PN</td>
+                                            <td>@item.Section?.Project?.Customer?.CustomerName</td>
+                                            <td>@item.Section?.SectionName</td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(item.Section?.UploadedFilePath))
+                                                {
+                                                    <a asp-action="DownloadFile" asp-controller="Manager" asp-route-sectionId="@item.Section.SectionId" target="_blank" title="@System.IO.Path.GetFileName(item.Section.UploadedFilePath)">
+                                                        <i class="bi bi-file-earmark-arrow-down fs-5"></i>
+                                                    </a>
+                                                }
+                                            </td>
+                                            <td>@item.RequestorUser?.Fullname</td>
+                                            <td>@item.Timestamp.ToShortDateString()</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <form asp-action="Approve" method="post" style="display:inline;">
+                                                        <input type="hidden" name="approvalId" value="@item.ApprovalId" />
+                                                        <button type="submit" class="btn btn-success btn-sm" title="Approve this item only">Approve</button>
+                                                    </form>
+                                                    <button type="button" class="btn btn-danger btn-sm"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#rejectModal"
+                                                            data-approval-id="@item.ApprovalId">
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item shadow-sm mb-3 custom-form-card">
+            <h2 class="accordion-header" id="headingThree">
+                <button class="accordion-button collapsed bg-warning-subtle" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                    <i class="bi bi-check2-all me-2"></i>
+                    <strong>Phase 3 (Process Validation)</strong>
+                    @if (Model.Phase3Approvals.Any())
+                    {
+                        <span class="badge text-bg-warning ms-2 rounded-pill">@Model.Phase3Approvals.Count() Pending</span>
+                    }
+                </button>
+            </h2>
+            <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree" data-bs-parent="#approvalAccordion">
+                <div class="accordion-body p-0">
+                    @if (!Model.Phase3Approvals.Any())
+                    {
+                        <p class="text-muted text-center p-3">No pending approvals for Phase 3.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-3">
+                                            <input type="checkbox" class="form-check-input select-all" data-target-class="phase3-checkbox" />
+                                        </th>
+                                        <th>Project</th>
+                                        <th>OSIE PN</th>
+                                        <th>Customer</th>
+                                        <th>Section</th>
+                                        <th>File</th>
+                                        <th>Requestor</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in Model.Phase3Approvals)
+                                    {
+                                        <tr>
+                                            <td class="ps-3">
+                                                <input type="checkbox" class="form-check-input approval-checkbox phase3-checkbox" name="approvalIds" value="@item.ApprovalId" />
+                                            </td>
+                                            <td>@item.Section?.Project?.Description</td>
+                                            <td>@item.Section?.Project?.OSIE_PN</td>
+                                            <td>@item.Section?.Project?.Customer?.CustomerName</td>
+                                            <td>@item.Section?.SectionName</td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(item.Section?.UploadedFilePath))
+                                                {
+                                                    <a asp-action="DownloadFile" asp-controller="Manager" asp-route-sectionId="@item.Section.SectionId" target="_blank" title="@System.IO.Path.GetFileName(item.Section.UploadedFilePath)">
+                                                        <i class="bi bi-file-earmark-arrow-down fs-5"></i>
+                                                    </a>
+                                                }
+                                            </td>
+                                            <td>@item.RequestorUser?.Fullname</td>
+                                            <td>@item.Timestamp.ToShortDateString()</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <form asp-action="Approve" method="post" style="display:inline;">
+                                                        <input type="hidden" name="approvalId" value="@item.ApprovalId" />
+                                                        <button type="submit" class="btn btn-success btn-sm" title="Approve this item only">Approve</button>
+                                                    </form>
+                                                    <button type="button" class="btn btn-danger btn-sm"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#rejectModal"
+                                                            data-approval-id="@item.ApprovalId">
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+<hr class="my-4">
+<div class="card shadow-lg mt-4 custom-form-card">
+    <div class="card-header bg-primary-gradient text-white">
+        <h3 class="h5 mb-0 text-white"><i class="bi bi-pen-fill me-2"></i>Manual Phase Sign-Off (APQP Team Matrix)</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Use this form to manually sign-off on a relevant phase. This will populate your signature in the "APQP Team Matrix" on the project detail page.</p>
+        <form asp-action="SignOffPhase" asp-controller="Manager" method="post" class="row g-3 align-items-end">
+            <div class="col-md-8">
+            <label for="projectPhaseSelect" class="form-label fw-bold">Select Project & Phase</label>
+            <select id="projectPhaseSelect" name="ProjectId" class="form-select" required>
+                <option value="" disabled selected>-- Select Project & Phase --</option>
+                @foreach (var target in Model.SignOffTargets)
+                {
+                    <option value="@target.ProjectId" data-phasename="@target.PhaseName">@target.DisplayName</option>
+                }
+                @if (!Model.SignOffTargets.Any())
+                {
+                    <option value="" disabled>-- No phases awaiting approval --</option>
+                }
+            </select>
+            <input type="hidden" id="hiddenPhaseName" name="phaseName" value="" />
+        </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-gradient-success w-100" @(!Model.SignOffTargets.Any() ? "disabled" : "")>
+                    <i class="bi bi-pen-fill"></i> Sign-Off Now
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Reject" asp-controller="Manager" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="rejectModalLabel">Reject Section</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Please enter the reason for rejection:</p>
+                    <input type="hidden" id="rejectApprovalId" name="approvalId" />
+                    <textarea name="comments" class="form-control" required rows="4" placeholder="Enter reason here..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Submit Reject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        var rejectModal = document.getElementById('rejectModal');
+        rejectModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var approvalId = button.getAttribute('data-approval-id');
+            var modalInput = rejectModal.querySelector('#rejectApprovalId');
+            modalInput.value = approvalId;
+        });
+        document.querySelectorAll('.select-all').forEach(function (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function (event) {
+                var targetClass = event.target.getAttribute('data-target-class');
+                var isChecked = event.target.checked;
+                var container = event.target.closest('.accordion-body, .table-responsive');
+                if (!container) {
+                    container = document;
+                }
+                container.querySelectorAll('.' + targetClass).forEach(function (checkbox) {
+                    checkbox.checked = isChecked;
+                });
+            });
+        });
+        document.querySelectorAll('.approval-checkbox').forEach(function (checkbox) {
+            checkbox.addEventListener('change', function (event) {
+                if (!event.target.checked) {
+                    var targetClass = Array.from(event.target.classList).find(c => c.endsWith('-checkbox'));
+                    if (targetClass) {
+                        var container = event.target.closest('.accordion-body, .table-responsive');
+                        if (!container) {
+                            container = document;
+                        }
+                        var selectAll = container.querySelector('.select-all[data-target-class="' + targetClass + '"]');
+                        if (selectAll) {
+                            selectAll.checked = false;
+                        }
+                    }
+                }
+            });
+        });
+        document.getElementById('projectPhaseSelect').addEventListener('change', function() {
+            var selectedOption = this.options[this.selectedIndex];
+            var phaseName = selectedOption.getAttribute('data-phasename') || "";
+            document.getElementById('hiddenPhaseName').value = phaseName;
+        });
+    </script>
+}

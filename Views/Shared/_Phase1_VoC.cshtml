@@ -1,0 +1,183 @@
+@model APQPDashboard.Models.ViewModels.PhaseDetailViewModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var currentSection = Model.DisplaySections.FirstOrDefault(s => s.SectionName == "Voice of Customer");
+    if (currentSection == null) { return; }
+    var vocData = Model.VoCData;
+    if (vocData == null) { return; }
+}
+<div class="accordion-item custom-form-card mb-2">
+    <h2 class="accordion-header" id="heading-@currentSection.SectionId">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-@currentSection.SectionId">
+            <div class="text-start flex-grow-1">
+                <strong>@currentSection.Letter @currentSection.SectionName</strong>
+            </div>
+            <div class="d-flex align-items-center me-2" onclick="event.stopPropagation();">
+                <span id="status-badge-@currentSection.SectionId" class="badge @currentSection.StatusClass me-2" data-approval-status="@currentSection.ApprovalStatus">
+                    @currentSection.DisplayStatus
+                </span>
+            </div>
+        </button>
+    </h2>
+    <div id="collapse-@currentSection.SectionId" class="accordion-collapse collapse" data-bs-parent="#phaseAccordion" data-section-id="@currentSection.SectionId">
+        <div class="accordion-body">
+            <partial name="_TaskStatusBlock" model="currentSection" />
+            <form id="formVoC" data-voc-id="@vocData.Id">
+                <input type="hidden" asp-for="VoCData.Id" />
+                <input type="hidden" asp-for="VoCData.ProjectId" />
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="VoCData.ReleaseOfDocumentsDate" class="form-label fw-bold">Release of Documents</label>
+                        <input type="date" class="form-control" asp-for="VoCData.ReleaseOfDocumentsDate" asp-format="{0:yyyy-MM-dd}">
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="VoCData.ProjectKickOffDate" class="form-label fw-bold">Project Kick Off</label>
+                        <input type="date" class="form-control" asp-for="VoCData.ProjectKickOffDate" asp-format="{0:yyyy-MM-dd}">
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="VoCData.QtyToBuild" class="form-label fw-bold">Qty to Build</label>
+                        <input type="number" class="form-control" asp-for="VoCData.QtyToBuild">
+                    </div>
+                </div>
+            </form>
+            <hr />
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <h5>Build Schedule</h5>
+                    <table class="table table-sm table-hover" id="buildScheduleTable">
+                        <thead>
+                            <tr>
+                                <th>Build Name</th>
+                                <th>Date</th>
+                                <th>Qty</th>
+                                <th style="width: 100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var build in Model.BuildSchedules.OrderBy(b => b.BuildDate))
+                            {
+                                <tr data-id="@build.Id" data-qty-value="@build.QtyBuild">
+                                    <td data-prop="name">@build.BuildName</td>
+                                    <td data-prop="date" data-date-value="@build.BuildDate?.ToString("yyyy-MM-dd")">@build.BuildDate?.ToString("dd MMM yyyy")</td>
+                                    <td data-prop="qty">@build.QtyBuild</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-build" data-id="@build.Id">Edit</button>
+                                        <button class="btn btn-sm btn-danger py-0 px-1 btn-delete-build" data-id="@build.Id">X</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text">Name</span>
+                        <input type="text" class="form-control" id="newBuildName" placeholder="e.g., EVT, DVT...">
+                    </div>
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text">Date</span>
+                        <input type="date" class="form-control" id="newBuildDate">
+                        <span class="input-group-text">Qty</span>
+                        <input type="number" class="form-control" id="newBuildQty" style="max-width: 80px;">
+                        <button class="btn btn-outline-secondary" type="button" id="btnAddSubBuild" data-voc-id="@vocData.Id">+ Add</button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <h5>Shipment Schedule</h5>
+                    <table class="table table-sm table-hover" id="shipmentScheduleTable">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Qty</th>
+                                <th>Remarks</th>
+                                <th style="width: 100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ship in Model.ShipmentSchedules.OrderBy(s => s.ShipmentDate))
+                            {
+                                <tr data-id="@ship.Id" data-date-value="@ship.ShipmentDate?.ToString("yyyy-MM-dd")" data-qty-value="@ship.QtyShipment" data-remarks-value="@ship.Remarks">
+                                    <td data-prop="date">@ship.ShipmentDate?.ToString("dd MMM yyyy")</td>
+                                    <td data-prop="qty">@ship.QtyShipment</td>
+                                    <td data-prop="remarks">@ship.Remarks</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1 btn-edit-shipment" data-id="@ship.Id">Edit</button>
+                                        <button class="btn btn-sm btn-danger py-0 px-1 btn-delete-shipment" data-id="@ship.Id">X</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text">Date</span>
+                        <input type="date" class="form-control" id="newShipmentScheduleDate">
+                        <span class="input-group-text">Qty</span>
+                        <input type="number" class="form-control" id="newShipmentScheduleQty" style="max-width: 80px;">
+                    </div>
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text">Remarks</span>
+                        <input type="text" class="form-control" id="newShipmentScheduleRemarks" placeholder="Optional remarks...">
+                        <button class="btn btn-outline-secondary" type="button" id="btnAddSubShipment" data-voc-id="@vocData.Id">+ Add</button>
+                    </div>
+                </div>
+            </div>
+            <hr />
+            @if (currentSection.ApprovalStatus.ToLower() == "rejected")
+            {
+                <div class="alert alert-danger" role="alert">
+                    <strong><i class="bi bi-exclamation-triangle-fill"></i> Rejected!</strong>
+                    Reason: @currentSection.RejectionComments
+                </div>
+            }
+            <div class="mb-3" id="file-list-@currentSection.SectionId">
+                @if (currentSection.UploadedFiles.Any())
+                {
+                    <label class="form-label fw-bold">Uploaded Files:</label>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var file in currentSection.UploadedFiles)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-1 px-2">
+                                <a href="@file.DownloadUrl" target="_blank" title="@file.FileName" class="text-truncate" style="max-width: 80%;">
+                                    <i class="bi bi-file-earmark-arrow-down me-1"></i> @file.FileName
+                                </a>
+                                @if (currentSection.IsEditable)
+                                {
+                                    <button class="btn btn-sm btn-outline-danger btn-delete-file py-0 px-1"
+                                            data-section-id="@currentSection.SectionId"
+                                            data-ftp-path="@file.FtpPath"
+                                            data-file-name="@file.FileName"
+                                            title="Delete File">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="text-muted small fst-italic">No files uploaded yet.</p>
+                }
+            </div>
+            <div class="mb-3">
+                <label for="remarks-@currentSection.SectionId" class="form-label">Remarks</label>
+                <textarea class="form-control section-remarks-autosave" id="remarks-@currentSection.SectionId" data-section-id="@currentSection.SectionId" rows="2">@currentSection.Remarks</textarea>
+            </div>
+            <div class="file-drop-zone border rounded p-2">
+                <p class="text-center text-muted small mb-1">
+                    <i class="bi bi-upload fs-4"></i><br />
+                    Drag and drop files here or
+                </p>
+                <div class="input-group">
+                    <input type="file" class="form-control" id="file-@currentSection.SectionId" multiple>
+                    <button class="btn btn-outline-primary btn-upload" type="button"
+                            data-project-id="@currentSection.ProjectId"
+                            data-phase-name="@currentSection.PhaseName"
+                            data-section-name="@currentSection.SectionName"
+                            data-input-id="file-@currentSection.SectionId"
+                            data-remarks-id="remarks-@currentSection.SectionId">
+                        Upload
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

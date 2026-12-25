@@ -1,0 +1,46 @@
+﻿@model APQPDashboard.Models.ViewModels.CreateAPQPViewModel
+@{
+    ViewData["Title"] = "Edit Project";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="container mt-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Edit Project Details</h4>
+        </div>
+        <div class="card-body">
+            <form asp-action="EditProject" method="post">
+                <input type="hidden" name="id" value="@ViewBag.ProjectId" />
+                <div class="mb-3">
+                    <label asp-for="CustomerName" class="form-label">Customer Name</label>
+                    <input asp-for="CustomerName" class="form-control" placeholder="Enter customer name" required />
+                    <span asp-validation-for="CustomerName" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="OSIE_PN" class="form-label">OSIE Part Number</label>
+                    <input asp-for="OSIE_PN" class="form-control" placeholder="Enter OSIE P/N" required />
+                    <span asp-validation-for="OSIE_PN" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Customer_PN" class="form-label">Customer Part Number</label>
+                    <input asp-for="Customer_PN" class="form-control" placeholder="Enter Customer P/N" required />
+                    <span asp-validation-for="Customer_PN" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label">Description (Project Name)</label>
+                    <textarea asp-for="Description" class="form-control" rows="3" placeholder="Enter project description" required></textarea>
+                    <span asp-validation-for="Description" class="text-danger"></span>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

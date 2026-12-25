@@ -1,0 +1,46 @@
+@model APQPDashboard.Models.ViewModels.CreateAPQPViewModel
+@{
+    ViewData["Title"] = "Create New APQP Project";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card custom-form-card shadow-lg">
+            <div class="card-header bg-primary-gradient text-white text-center">
+                <h2 class="h3 mb-0">Create New APQP Project</h2>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                    <div class="form-floating mb-3">
+                        <input asp-for="CustomerName" class="form-control" placeholder="Customer Name" />
+                        <label asp-for="CustomerName">Customer Name</label>
+                        <span asp-validation-for="CustomerName" class="text-danger"></span>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <input asp-for="OSIE_PN" class="form-control" placeholder="OSIE Part Number" />
+                        <label asp-for="OSIE_PN">OSIE Part Number</label>
+                        <span asp-validation-for="OSIE_PN" class="text-danger"></span>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <input asp-for="Customer_PN" class="form-control" placeholder="Customer Part Number" />
+                        <label asp-for="Customer_PN">Customer Part Number</label>
+                        <span asp-validation-for="Customer_PN" class="text-danger"></span>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <textarea asp-for="Description" class="form-control" placeholder="Project Description" style="height: 100px"></textarea>
+                        <label asp-for="Description">Description</label>
+                        <span asp-validation-for="Description" class="text-danger"></span>
+                    </div>
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-gradient-primary btn-lg">Create Project and Go to Phase 1</button>
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

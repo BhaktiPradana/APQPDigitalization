@@ -1,0 +1,16 @@
+@model APQPDashboard.Models.ViewModels.SectionViewModel
+<div class="row mb-3" data-section-id="@Model.SectionId">
+    <div class="col-md-5">
+        <label class="form-label fw-bold">Task Status</label>
+        <select class="form-select form-select-sm section-task-status">
+            <option value="Open" selected="@(Model.TaskStatus == "Open")">Open</option>
+            <option value="Closed" selected="@(Model.TaskStatus == "Closed")">Closed</option>
+            <option value="N/A" selected="@(Model.TaskStatus == "N/A")">N/A</option>
+        </select>
+    </div>
+    <div class="col-md-7 section-due-date-container" style="@(Model.TaskStatus == "Open" ? "" : "display:none;")">
+        <label class="form-label fw-bold">Due Date</label>
+        <input type="date" class="form-control form-control-sm section-due-date" value="@Model.DueDate" />
+    </div>
+</div>
+<hr />
